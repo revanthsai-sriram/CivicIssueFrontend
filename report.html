@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Report Civic Issue</title>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial; padding: 20px; max-width: 700px; margin: auto; }
+    label { display: block; margin-top: 10px; font-weight: bold; }
+    input, select, textarea { width: 100%; padding: 8px; margin-top: 5px; }
+    button { margin-top: 15px; padding: 10px 20px; }
+    #map { height: 300px; margin-top: 10px; border: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+
+  <h2>📢 Report a Civic Issue</h2>
+
+  <form id="reportForm" enctype="multipart/form-data">
+    <label for="issueType">Issue Type</label>
+    <select id="issueType" name="issueType" required>
+      <option value="">Select Issue Type</option>
+      <option value="Pothole">Pothole</option>
+      <option value="Garbage">Garbage</option>
+      <option value="Electric">Electric (Street light / Transformer)</option>
+      <option value="Water">Water Leakage</option>
+      <option value="Other">Other</option>
+    </select>
+
+    <label for="title">Title</label>
+    <input type="text" id="title" name="title" required>
+
+    <label for="description">Description</label>
+    <textarea id="description" name="description" rows="4"></textarea>
+
+    <label for="image">Upload Image</label>
+    <input type="file" id="image" name="image" accept="image/*">
+
+    <label>Choose Location</label>
+    <div id="map"></div>
+    <button type="button" onclick="getLocation()">📍 Use My Location</button>
+
+    <!-- ✅ Ensure lat/lng are included in form submission -->
+    <input type="hidden" id="lat" name="lat" required>
+    <input type="hidden" id="lng" name="lng" required>
+
+    <button type="submit">🚀 Submit Report</button>
+  </form>
+
+  <script>
+    const API_URL = "http://localhost:5000/api/issues/report";
+    let token = localStorage.getItem("token");
+
+    if (!token) {
+      token = prompt("Enter your JWT token:");
+      localStorage.setItem("token", token);
+    }
+
+    let map, marker;
+
+    function initMap() {
+      const defaultLocation = { lat: 17.385044, lng: 78.486671 }; // Hyderabad as default
+
+      map = new google.maps.Map(document.getElementById("map"), {
+        center: defaultLocation,
+        zoom: 14,
+      });
+
+      marker = new google.maps.Marker({
+        position: defaultLocation,
+        map: map,
+        draggable: true,
+      });
+
+      updateLatLngInputs(defaultLocation.lat, defaultLocation.lng);
+
+      marker.addListener("dragend", function () {
+        const pos = marker.getPosition();
+        updateLatLngInputs(pos.lat(), pos.lng());
+      });
+    }
+
+    function updateLatLngInputs(lat, lng) {
+      document.getElementById("lat").value = lat;
+      document.getElementById("lng").value = lng;
+    }
+
+    function getLocation() {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((position) => {
+          const pos = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          };
+
+          map.setCenter(pos);
+          marker.setPosition(pos);
+          updateLatLngInputs(pos.lat, pos.lng);
+        }, () => {
+          alert("Failed to get current location.");
+        });
+      } else {
+        alert("Geolocation is not supported.");
+      }
+    }
+
+    document.getElementById("reportForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const form = document.getElementById("reportForm");
+      const formData = new FormData(form);
+
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        });
+
+        const data = await response.json();
+        if (response.ok) {
+          alert("✅ Issue reported successfully!");
+          form.reset();
+        } else {
+          alert("❌ Error: " + data.message);
+          console.error(data);
+        }
+      } catch (err) {
+        console.error("Error:", err);
+        alert("Failed to submit. Check console for error.");
+      }
+    });
+  </script>
+
+  <!-- ✅ Replace YOUR_GOOGLE_MAPS_API_KEY below -->
+  <script async defer
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBG_acx1rgKGAZSAnGS1bSU5dx1Zj65ahc&callback=initMap">
+  </script>
+</body>
+</html>

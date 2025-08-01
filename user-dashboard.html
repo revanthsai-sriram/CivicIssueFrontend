@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>User Dashboard</title>
+  <meta charset="UTF-8" />
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; }
+    nav {
+      background: #2b6cb0;
+      padding: 15px;
+      display: flex;
+      justify-content: center;
+    }
+    nav button {
+      color: white;
+      background: transparent;
+      border: none;
+      margin: 0 20px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    nav button.active {
+      font-weight: bold;
+      text-decoration: underline;
+    }
+    .container {
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+    }
+    .issue-card { border: 1px solid #ccc; padding: 10px; margin: 10px 0; border-left: 5px solid #2b6cb0; }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <button id="reportTab" class="active" onclick="showTab('report')">📢 Report</button>
+    <button id="historyTab" onclick="showTab('history')">📄 Previous Reports</button>
+  </nav>
+
+  <div class="container">
+    <!-- Report Section using iframe -->
+    <div id="reportSection">
+      <iframe src="report.html" width="100%" height="900px" frameborder="0"></iframe>
+    </div>
+
+    <!-- Previous Reports Section -->
+    <div id="historySection" style="display: none;">
+      <h2>📄 Your Previous Reports</h2>
+      <div id="issuesList">Loading...</div>
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem("token");
+    if (!token) {
+      alert("Please login first.");
+      window.location.href = "user-login.html";
+    }
+
+    function showTab(tab) {
+      document.getElementById("reportSection").style.display = (tab === 'report') ? 'block' : 'none';
+      document.getElementById("historySection").style.display = (tab === 'history') ? 'block' : 'none';
+      document.getElementById("reportTab").classList.toggle("active", tab === 'report');
+      document.getElementById("historyTab").classList.toggle("active", tab === 'history');
+
+      if (tab === 'history') loadPreviousReports();
+    }
+
+    async function loadPreviousReports() {
+      try {
+        const res = await fetch("http://localhost:5000/api/issues/user", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const issues = await res.json();
+        const container = document.getElementById("issuesList");
+        container.innerHTML = "";
+
+        if (issues.length === 0) {
+          container.innerHTML = "<p>No reports yet.</p>";
+        } else {
+          issues.forEach(issue => {
+            const div = document.createElement("div");
+            div.className = "issue-card";
+            div.innerHTML = `
+              <strong>${issue.title}</strong> (${issue.issueType})<br/>
+              Status: ${issue.status}<br/>
+              <small>${issue.description}</small><br/>
+              <img src="${issue.imageUrl}" width="100" />
+            `;
+            container.appendChild(div);
+          });
+        }
+      } catch (err) {
+        console.error(err);
+        document.getElementById("issuesList").innerHTML = "<p>Error loading issues.</p>";
+      }
+    }
+  </script>
+
+</body>
+</html>

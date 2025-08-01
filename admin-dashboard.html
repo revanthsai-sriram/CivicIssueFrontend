@@ -1,0 +1,120 @@
+<!-- admin-dashboard.html -->
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Admin Dashboard</title>
+  <meta charset="UTF-8" />
+  <style>
+    body { font-family: Arial; margin: 0; padding: 0; }
+    header { background: #2b6cb0; color: white; padding: 15px; text-align: center; }
+    .container { max-width: 1000px; margin: auto; padding: 20px; }
+    .complaint-card {
+      border: 1px solid #ccc;
+      margin: 10px 0;
+      padding: 15px;
+      border-left: 5px solid #2b6cb0;
+    }
+    select, button {
+      margin-top: 5px;
+      padding: 5px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>🛠 Admin Dashboard</h2>
+  </header>
+
+  <div class="container">
+    <h3>All Complaints</h3>
+    <div id="complaintsList">Loading...</div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem("token");
+    if (!token) {
+      alert("Please login as admin.");
+      window.location.href = "admin-login.html";
+    }
+
+    async function fetchComplaints() {
+      const res = await fetch("http://localhost:5000/api/issues", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      const container = document.getElementById("complaintsList");
+      container.innerHTML = "";
+
+      if (data.length === 0) {
+        container.innerHTML = "<p>No issues reported yet.</p>";
+        return;
+      }
+
+      for (let issue of data) {
+        const card = document.createElement("div");
+        card.className = "complaint-card";
+        card.innerHTML = `
+          <strong>${issue.title}</strong> (${issue.issueType})<br/>
+          Status: <strong>${issue.status}</strong><br/>
+          Location: ${issue.lat}, ${issue.lng}<br/>
+          <p>${issue.description}</p>
+          <img src="${issue.imageUrl}" width="100" /><br/>
+
+          <label>Assign Worker:</label>
+          <select id="workerSelect-${issue._id}">
+            <option>Loading...</option>
+          </select>
+          <button onclick="assignWorker('${issue._id}', '${issue.issueType}')">Assign</button>
+        `;
+
+        container.appendChild(card);
+
+        // fetch eligible workers for each complaint type
+        loadEligibleWorkers(issue.issueType, `workerSelect-${issue._id}`);
+      }
+    }
+
+    async function loadEligibleWorkers(issueType, selectId) {
+      const res = await fetch(`http://localhost:5000/api/users/workers/${issueType.toLowerCase()}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const workers = await res.json();
+
+      const select = document.getElementById(selectId);
+      select.innerHTML = "<option value=''>Select Worker</option>";
+      for (let w of workers) {
+        const opt = document.createElement("option");
+        opt.value = w._id;
+        opt.textContent = `${w.name} (${w.email})`;
+        select.appendChild(opt);
+      }
+    }
+
+    async function assignWorker(issueId, issueType) {
+      const select = document.getElementById(`workerSelect-${issueId}`);
+      const workerId = select.value;
+      if (!workerId) return alert("Please select a worker.");
+
+      const res = await fetch(`http://localhost:5000/api/issues/assign/${issueId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ workerId })
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        alert("✅ Worker assigned!");
+        fetchComplaints();
+      } else {
+        alert("❌ Failed to assign worker");
+        console.error(data);
+      }
+    }
+
+    fetchComplaints();
+  </script>
+</body>
+</html>

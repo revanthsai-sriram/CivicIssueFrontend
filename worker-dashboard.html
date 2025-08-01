@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Worker Dashboard</title>
+  <meta charset="UTF-8" />
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; }
+    header { background: #2b6cb0; color: white; padding: 15px; text-align: center; }
+    .container { max-width: 1000px; margin: auto; padding: 20px; }
+    .card {
+      border: 1px solid #ccc;
+      margin-bottom: 15px;
+      padding: 15px;
+      border-left: 5px solid #2b6cb0;
+    }
+    select, button {
+      padding: 6px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>👷 Worker Dashboard</h2>
+  </header>
+
+  <div class="container">
+    <h3>Assigned Complaints</h3>
+    <div id="complaintList">Loading...</div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem("token");
+    const role = localStorage.getItem("role");
+
+    if (!token || role !== "worker") {
+      alert("Access denied. Please login as a worker.");
+      window.location.href = "worker-login.html";
+    }
+
+    async function fetchAssignedComplaints() {
+      try {
+        const res = await fetch("http://localhost:5000/api/issues/assigned", {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+        const data = await res.json();
+        const container = document.getElementById("complaintList");
+        container.innerHTML = "";
+
+        if (data.length === 0) {
+          container.innerHTML = "<p>No complaints assigned to you.</p>";
+          return;
+        }
+
+        data.forEach(issue => {
+          const div = document.createElement("div");
+          div.className = "card";
+          div.innerHTML = `
+            <strong>${issue.title}</strong> (${issue.issueType})<br/>
+            Status: <strong>${issue.status}</strong><br/>
+            <p>${issue.description}</p>
+            <img src="${issue.imageUrl}" width="100" /><br/>
+
+            <label>Update Status:</label>
+            <select id="status-${issue._id}">
+              <option value="In Progress">In Progress</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+            <button onclick="updateStatus('${issue._id}')">Update</button>
+          `;
+          container.appendChild(div);
+        });
+      } catch (err) {
+        console.error(err);
+        document.getElementById("complaintList").innerHTML = "<p>Error loading complaints.</p>";
+      }
+    }
+
+    async function updateStatus(issueId) {
+      const newStatus = document.getElementById(`status-${issueId}`).value;
+
+      try {
+        const res = await fetch(`http://localhost:5000/api/issues/update-status/${issueId}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ status: newStatus })
+        });
+
+        const data = await res.json();
+
+        if (res.ok) {
+          alert("✅ Status updated.");
+          fetchAssignedComplaints(); // reload
+        } else {
+          alert("❌ Failed to update status.");
+          console.error(data);
+        }
+      } catch (err) {
+        console.error(err);
+        alert("Error updating status.");
+      }
+    }
+
+    fetchAssignedComplaints();
+  </script>
+</body>
+</html>

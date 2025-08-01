@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Worker Login</title>
+  <meta charset="UTF-8" />
+  <style>
+    body { font-family: Arial; padding: 30px; max-width: 400px; margin: auto; }
+    input { width: 100%; padding: 10px; margin: 10px 0; }
+    button { padding: 10px 20px; width: 100%; background-color: #2b6cb0; color: white; border: none; }
+  </style>
+</head>
+<body>
+  <h2>👷 Worker Login</h2>
+  <input type="email" id="email" placeholder="Email" required />
+  <input type="password" id="password" placeholder="Password" required />
+  <button onclick="loginWorker()">Login</button>
+
+  <script>
+    async function loginWorker() {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+
+      const res = await fetch("http://localhost:5000/api/users/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, role: "worker" })
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.role === "worker") {
+        localStorage.setItem("token", data.token);
+        localStorage.setItem("role", "worker");
+        alert("✅ Login successful!");
+        window.location.href = "worker-dashboard.html";
+      } else {
+        alert("❌ " + (data.message || "Login failed"));
+      }
+    }
+  </script>
+</body>
+</html>
